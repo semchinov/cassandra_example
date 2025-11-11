@@ -59,3 +59,38 @@ CREATE TABLE IF NOT EXISTS shop.review_by_product (
 ) WITH CLUSTERING ORDER BY (review_id DESC);
 ```
 
+```bash
+./gradlew :app:run --args="--config=$(pwd)/config" --stacktrace --info
+```
+
+```bash
+PROD_ID=11111111-1111-1111-1111-111111111111
+```
+```bash
+PROD_ID=11111111-1111-1111-1111-111111111111
+```
+```bash
+curl -X POST http://localhost:8080/put/card \
+  -H 'Content-Type: application/json' \
+  -d '{"product_id":"'"$PROD_ID"'","name":"Coffee Mug","price_cents":1299,"currency":"RUB","category":"kitchen","media_urls":["https://ex/mug.jpg"]}'
+```
+```bash
+curl "http://localhost:8080/get/card?product_id=$PROD_ID"
+```
+```bash
+curl "http://localhost:8080/list/cards?category=kitchen&limit=10"
+```
+```bash
+USER_ID=00000000-0000-0000-0000-000000000001
+```
+```bash
+curl -X POST http://localhost:8080/put/review \
+  -H 'Content-Type: application/json' \
+  -d '{"product_id":"'"$PROD_ID"'","user_id":"'"$USER_ID"'","rating":5,"text":"Топ!","media_urls":[]}'
+```
+```bash
+curl "http://localhost:8080/list/reviews?product_id=$PROD_ID&limit=1"
+```
+```bash
+REV_ID=fd5c2150-bf14-11f0-9dc9-71f93788d8e9
+```

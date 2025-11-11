@@ -98,12 +98,13 @@ public class CassandraStore implements AutoCloseable {
         return Optional.of(pc);
     }
 
-    public void putCard(PutCardRequest req) {
+    public UUID putCard(PutCardRequest req) {
         UUID productId = (req.product_id != null) ? req.product_id : UUID.randomUUID();
         long now = System.currentTimeMillis();
         session.execute(insCardById.bind(productId, req.name, req.price_cents, req.currency,
-                req.category, req.media_urls, Instant.ofEpochMilli(now)));
+                req.category, req.media_urls, java.time.Instant.ofEpochMilli(now)));
         session.execute(insCardByCat.bind(req.category, productId, req.name, req.price_cents, req.currency));
+        return productId;
     }
 
     public List<ProductCardShort> listCards(String category, int limit, String pagingStateBase64, Map<String,String> outNextPage) {
