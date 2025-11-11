@@ -92,6 +92,13 @@ public class App {
             ctx.json(store.putReview(req));
         });
 
+        app.delete("/delete/review", ctx -> {
+            var pid = UUID.fromString(Objects.requireNonNull(ctx.queryParam("product_id")));
+            var rid = UUID.fromString(Objects.requireNonNull(ctx.queryParam("review_id")));
+            store.deleteReview(pid, rid);
+            ctx.status(204);
+        });
+
         // Healthcheck
         app.get("/health", ctx -> {
             var row = session.execute("SELECT data_center FROM system.local").one();

@@ -94,3 +94,10 @@ curl "http://localhost:8080/list/reviews?product_id=$PROD_ID&limit=1"
 ```bash
 REV_ID=fd5c2150-bf14-11f0-9dc9-71f93788d8e9
 ```
+```bash
+curl "http://localhost:8080/get/review?product_id=$PROD_ID&review_id=$REV_ID"
+```
+
+```bash
+curl -X DELETE "http://localhost:8080/delete/review?product_id=$PROD_ID&review_id=$REV_ID" -i
+```

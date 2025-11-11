@@ -1,3 +1,5 @@
+// app/src/main/java/org/example/CassandraStore.java
+
 package org.example;
 
 import com.datastax.oss.driver.api.core.CqlSession;
@@ -25,6 +27,7 @@ public class CassandraStore implements AutoCloseable {
     private final PreparedStatement selReview;
     private final PreparedStatement selReviewsByProduct;
     private final PreparedStatement insReview;
+    private final PreparedStatement delReview;
 
     public static CqlSession buildSession(Config cfg) {
         CqlSessionBuilder b = CqlSession.builder();
@@ -80,6 +83,8 @@ public class CassandraStore implements AutoCloseable {
                 + keyspace + ".review_by_product WHERE product_id=?");
         insReview = session.prepare("INSERT INTO " + keyspace + ".review_by_product "
                 + "(product_id,review_id,user_id,rating,text,media_urls) VALUES (?,?,?,?,?,?)");
+        delReview = session.prepare("DELETE FROM " + keyspace
+                + ".review_by_product WHERE product_id=? AND review_id=?");
     }
 
     public Optional<ProductCard> getCard(UUID productId) {
@@ -189,6 +194,10 @@ public class CassandraStore implements AutoCloseable {
         it.text       = r.getString("text");
         it.media_urls = r.getList("media_urls", String.class);
         return it;
+    }
+
+    public void deleteReview(UUID productId, UUID reviewId) {
+        session.execute(delReview.bind(productId, reviewId));
     }
 
     @Override public void close() { session.close(); }
