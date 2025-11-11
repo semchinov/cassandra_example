@@ -1,14 +1,14 @@
-// app/src/main/java/org/example/CassandraStore.java
-
 package org.example;
 
 import com.datastax.oss.driver.api.core.CqlSession;
+import com.datastax.oss.driver.api.core.CqlSessionBuilder;
 import com.datastax.oss.driver.api.core.ConsistencyLevel;
 import com.datastax.oss.driver.api.core.cql.*;
 import com.datastax.oss.driver.api.core.uuid.Uuids;
 import org.example.dto.*;
 
 import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -27,7 +27,7 @@ public class CassandraStore implements AutoCloseable {
     private final PreparedStatement insReview;
 
     public static CqlSession buildSession(Config cfg) {
-        CqlSession.Builder b = CqlSession.builder();
+        CqlSessionBuilder b = CqlSession.builder();
         for (String cp : cfg.contactPoints()) {
             b.addContactPoint(new InetSocketAddress(cp, 9042));
         }
@@ -109,11 +109,15 @@ public class CassandraStore implements AutoCloseable {
     public List<ProductCardShort> listCards(String category, int limit, String pagingStateBase64, Map<String,String> outNextPage) {
         BoundStatement bs = selCardsByCat.bind(category).setPageSize(Math.max(1, Math.min(limit, 200)));
         if (pagingStateBase64 != null && !pagingStateBase64.isBlank()) {
-            bs = bs.setPagingState(Base64.getDecoder().decode(pagingStateBase64));
+            byte[] decoded = Base64.getDecoder().decode(pagingStateBase64);
+            bs = bs.setPagingState(ByteBuffer.wrap(decoded));
         }
         ResultSet rs = session.execute(bs);
         List<ProductCardShort> out = new ArrayList<>();
-        for (Row r : rs.currentPage()) {
+        int available = rs.getAvailableWithoutFetching();   // только текущая страница
+        for (int i = 0; i < available; i++) {
+            Row r = rs.one();
+            if (r == null) break;
             ProductCardShort s = new ProductCardShort();
             s.category = r.getString("category");
             s.product_id = r.getUuid("product_id");
@@ -122,8 +126,12 @@ public class CassandraStore implements AutoCloseable {
             s.currency = r.getString("currency");
             out.add(s);
         }
-        if (!rs.isFullyFetched() && rs.getExecutionInfo().getPagingState() != null) {
-            outNextPage.put("page", Base64.getEncoder().encodeToString(rs.getExecutionInfo().getPagingState()));
+        ByteBuffer ps = rs.getExecutionInfo().getPagingState();
+        if (ps != null) {
+            ByteBuffer dup = ps.duplicate();
+            byte[] bytes = new byte[dup.remaining()];
+            dup.get(bytes);
+            outNextPage.put("page", Base64.getEncoder().encodeToString(bytes));
         }
         return out;
     }
@@ -144,13 +152,26 @@ public class CassandraStore implements AutoCloseable {
     public Map<String,Object> listReviews(UUID productId, int limit, String pagingStateBase64) {
         BoundStatement bs = selReviewsByProduct.bind(productId).setPageSize(Math.max(1, Math.min(limit, 200)));
         if (pagingStateBase64 != null && !pagingStateBase64.isBlank()) {
-            bs = bs.setPagingState(Base64.getDecoder().decode(pagingStateBase64));
+            byte[] decoded = Base64.getDecoder().decode(pagingStateBase64);
+            bs = bs.setPagingState(ByteBuffer.wrap(decoded));
         }
         ResultSet rs = session.execute(bs);
-        List<ReviewItem> page = rs.currentPage().stream().map(this::mapReview).collect(Collectors.toList());
+
+        List<ReviewItem> page = new ArrayList<>();
+        int available = rs.getAvailableWithoutFetching();
+        for (int i = 0; i < available; i++) {
+            Row r = rs.one();
+            if (r == null) break;
+            page.add(mapReview(r));
+        }
+
         String next = null;
-        if (!rs.isFullyFetched() && rs.getExecutionInfo().getPagingState() != null) {
-            next = Base64.getEncoder().encodeToString(rs.getExecutionInfo().getPagingState());
+        ByteBuffer ps = rs.getExecutionInfo().getPagingState();
+        if (ps != null) {
+            ByteBuffer dup = ps.duplicate();
+            byte[] bytes = new byte[dup.remaining()];
+            dup.get(bytes);
+            next = Base64.getEncoder().encodeToString(bytes);
         }
         Map<String,Object> resp = new LinkedHashMap<>();
         resp.put("items", page);
